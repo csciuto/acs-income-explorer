@@ -65,7 +65,7 @@ class TestNoErrors:
 
 
 class TestContact:
-    @pytest.mark.parametrize("path", ["/"])
+    @pytest.mark.parametrize("path", ["/", "/help.html"])
     def test_contact_and_projects_link(self, page: Page, static_server: str, path: str):
         page.goto(static_server + path)
         expect(page.get_by_text("corey.sciuto+aie@gmail.com").first).to_be_attached()
