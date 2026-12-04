@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>How to use the American Income Explorer</title>
+<meta name="description" content="A short guide to the American Income Explorer: reading the chart, filtering households, choosing a place, income ranges, views and the two surveys.">
+<style>
+  /* Same palette as the explorer itself. Layout: one reading column; each section pairs a few sentences with a looping clip. */
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #22263a;
+    --border: #2e3350;
+    --text: #e2e8f0;
+    --text-dim: #8892b0;
+    --text-dimmer: #7c87b0;
+    --accent: #6c8ebf;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.6 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+  header, main, footer {
+    max-width: 980px; margin: 0 auto;
+    padding-left: max(20px, env(safe-area-inset-left, 0px));
+    padding-right: max(20px, env(safe-area-inset-right, 0px));
+  }
+  header { padding-block: 28px 8px; display: grid; gap: 10px; border-bottom: 1px solid var(--border); }
+  header .back { font-size: 13px; color: var(--accent); text-decoration: none; }
+  header .back:hover { text-decoration: underline; }
+  h1 { margin: 0; font-size: 26px; font-weight: 650; letter-spacing: -0.3px; text-wrap: balance; }
+  .lede { margin: 0 0 16px; color: var(--text-dim); max-width: 68ch; }
+  nav.toc { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; padding-bottom: 18px; }
+  nav.toc a { color: var(--text-dim); text-decoration: none; border-bottom: 1px dotted var(--text-dimmer); }
+  nav.toc a:hover { color: var(--text); }
+  main { padding-block: 12px 40px; display: grid; gap: 44px; }
+  section { display: grid; gap: 14px; scroll-margin-top: 16px; }
+  h2 { margin: 0; font-size: 19px; font-weight: 600; }
+  p { margin: 0; max-width: 70ch; }
+  ul { margin: 0; padding-left: 20px; max-width: 70ch; display: grid; gap: 4px; }
+  b { font-weight: 600; }
+  .ui { font-size: 13px; background: var(--surface2); border: 1px solid var(--border); border-radius: 3px; padding: 0 5px; white-space: nowrap; }
+  figure { margin: 0; display: grid; gap: 6px; }
+  figure picture { display: block; }
+  figure img { width: 100%; max-width: 900px; height: auto; display: block; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
+  figcaption { font-size: 12px; color: var(--text-dimmer); }
+  .tips { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 14px 18px; display: grid; gap: 8px; max-width: 76ch; }
+  .tips h2 { font-size: 16px; }
+  footer { padding-block: 16px 32px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-dim); display: flex; flex-wrap: wrap; gap: 6px 16px; }
+  footer a { color: var(--text-dim); }
+  a { color: var(--accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<header>
+  <a class="back" href="./">← Back to the explorer</a>
+  <h1>How to use the American Income Explorer</h1>
+  <p class="lede">Each dot is a real surveyed household. Narrow them down and read off their income, in 2024
+    dollars.</p>
+  <nav class="toc" aria-label="Sections">
+    <a href="#chart">Reading the chart</a>
+    <a href="#filters">Choosing households</a>
+    <a href="#places">Places</a>
+    <a href="#range">An income range</a>
+    <a href="#views">Dots, bars and percentiles</a>
+    <a href="#surveys">Two surveys</a>
+    <a href="#numbers">Reading the numbers</a>
+  </nav>
+</header>
+
+<main>
+  <section id="chart">
+    <h2>Reading the chart</h2>
+    <p>Income runs left to right on a <b>log scale</b>: $10k to $100k takes the same space as $100k to $1M. Up and
+      down has no scale; the swarm is just taller where more households earn that much. Bigger dots stand for more
+      households. Point at (or tap) one for details; click or tap to pin its full record. In <span class="ui">Dim others</span>
+      a pinned household stays put as you change filters.</p>
+    <p>The sidebar reads top to bottom: <span class="ui">Place</span>, then <span class="ui">Group by</span> (which sets
+      the colors), then the filters. Change any of them at any time. Point at a legend item to pick out its group; click it to keep just that
+      group.</p>
+    <figure>
+      <picture>
+        <source media="(max-width: 600px)" srcset="help/m-chart.webp" width="468" height="864">
+        <img src="help/chart.webp" alt="Pointing at three households on the chart shows each one's details; choosing Age in Group by recolors the dots by age." width="900" height="540" loading="lazy">
+      </picture>
+    </figure>
+    <figure>
+      <picture>
+        <source media="(max-width: 600px)" srcset="help/m-pin.webp" width="468" height="864">
+        <img src="help/pin.webp" alt="Clicking a dot opens its full record in the Household tab. Choosing a different age group dims the dot and the tab says Filtered out by Age; choosing its own age group says Matches." width="900" height="540" loading="lazy">
+      </picture>
+    </figure>
+  </section>
+
+  <section id="filters">
+    <h2>Choosing households</h2>
+    <p>Filters live in the <span class="ui">Demo</span>, <span class="ui">Econ</span> and
+      <span class="ui">Survey</span> tabs (on a phone, under <span class="ui">Stats &amp; filters</span>). Each choice becomes a chip above the chart; click it to remove it. Two
+      values of one filter (say, 55–64 and 65+) include both.</p>
+    <figure>
+      <picture>
+        <source media="(max-width: 600px)" srcset="help/m-filters.webp" width="468" height="864">
+        <img src="help/filters.webp" alt="Choosing Retired in the Econ tab and 65 and over in the Demo tab adds two chips and updates the median; clicking a chip removes it." width="900" height="540" loading="lazy">
+      </picture>
+    </figure>
+  </section>
+
+  <section id="places">
+    <h2>Places</h2>
+    <p>Search <span class="ui">Place</span>, at the top of the sidebar, for a state, metro area or local area (about 100,000 people,
+      such as Malden &amp; Medford). The figures then show the larger areas around it too; click one to move up.</p>
+    <p>One place at a time. To compare, open another tab; the address keeps every choice, so views can be
+      bookmarked and shared.</p>
+    <figure>
+      <picture>
+        <source media="(max-width: 600px)" srcset="help/m-places.webp" width="468" height="864">
+        <img src="help/places.webp" alt="Typing medford in Place lists matching places; choosing Malden and Medford shows its median beside the Boston metro, Massachusetts and the United States; clicking Massachusetts moves up to the state." width="900" height="540" loading="lazy">
+      </picture>
+    </figure>
+  </section>
+
+  <section id="range">
+    <h2>An income range</h2>
+    <p>Click <span class="ui">Range</span> and drag across the chart. The <span class="ui">Range</span> panel shows
+      that band's share of households and its median.</p>
+    <figure>
+      <picture>
+        <source media="(max-width: 600px)" srcset="help/m-range.webp" width="468" height="864">
+        <img src="help/range.webp" alt="Turning on Range and dragging across the chart from $100,000 to $250,000 shows the share of households in that band." width="900" height="540" loading="lazy">
+      </picture>
+    </figure>
+  </section>
+
+  <section id="views">
+    <h2>Dots, bars and percentiles</h2>
+    <p>Pick the chart at the top right; the row under it holds that chart's own controls.</p>
+    <ul>
+      <li><span class="ui">Dots</span>: <span class="ui">1K</span> <span class="ui">3K</span> <span class="ui">5K</span>
+        set the most dots drawn. <span class="ui">Dim others</span> fades households that don't match;
+        <span class="ui">Matches only</span> hides them.</li>
+      <li><span class="ui">Bars</span>: households at each income, stacked by group. <span class="ui">Count</span> or
+        <span class="ui">100%</span> (the same as shares).</li>
+      <li><span class="ui">Percentiles</span>: income at P1 to P99. <span class="ui">Chart</span> draws the curve with
+        its standard error as a band; hover or tap for a value and, past P80, how many times P80 it is.
+        <span class="ui">Table</span> lists P10, P20 … P80, then P85, P90, P95 and P99.
+        <span class="ui">Combined</span> is one line for every matching household; <span class="ui">By group</span>
+        draws one per group in Group by. <span class="ui">Dim others</span> adds the same lines with no filters, faint
+        behind (gray for Combined, each group's color By group), so you can see how far a filter moves the curve;
+        <span class="ui">Matches only</span> leaves them out.
+        ≈ means worked out from the chart's sample; † or a dashed line means near the survey's income cap.</li>
+    </ul>
+    <figure>
+      <picture>
+        <source media="(max-width: 600px)" srcset="help/m-views.webp" width="468" height="864">
+        <img src="help/views.webp" alt="California households as stacked bars, then as 100 percent shares, then as a percentile curve and table, by group, then as dots; switching between Dim others and Matches only." width="900" height="540" loading="lazy">
+      </picture>
+    </figure>
+  </section>
+
+  <section id="surveys">
+    <h2>Two surveys</h2>
+    <ul>
+      <li><b>ACS</b> (default): about 6 million households. Best for places and narrow groups.</li>
+      <li><b>CPS</b>: about 290,000 households but far more income questions. Best for income sources. States and
+        large metros only.</li>
+    </ul>
+    <p>Under the figures, the other survey's median; "differs" marks a gap bigger than chance.</p>
+    <figure>
+      <picture>
+        <source media="(max-width: 600px)" srcset="help/m-surveys.webp" width="468" height="864">
+        <img src="help/surveys.webp" alt="For households living mainly on pensions, the ACS median is shown with the CPS median underneath; switching to the CPS shows the same comparison the other way round." width="900" height="540" loading="lazy">
+      </picture>
+    </figure>
+  </section>
+
+  <section id="numbers" class="tips">
+    <h2>Reading the numbers</h2>
+    <ul>
+      <li><b>Median</b>: half earn more, half less. <b>P25 / P75</b>: the quarter points.</li>
+      <li><b>±</b> is the standard error; the true figure is within two of them 95% of the time.</li>
+      <li><b>≈±</b>: estimated from the chart's sample, with an approximate standard error. A rougher guide.</li>
+      <li>⚠ marks small samples; under 50 households, no figure.</li>
+      <li><b>—</b>: not available for these filters.</li>
+      <li><b>Earnings</b> = wages + self-employment. Capital gains aren't counted in either survey.</li>
+      <li>Outlined dots: income above the survey's cap.</li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  <a href="./">Back to the explorer</a>
+  <a href="https://github.com/csciuto/acs-income-explorer/blob/main/METHODOLOGY.md">How the numbers are made</a>
+  <a href="https://github.com/csciuto/acs-income-explorer/blob/main/ARCHITECTURE.md">How it's built</a>
+  <a href="https://github.com/csciuto/acs-income-explorer">Source on GitHub</a>
+  <span>Data: IPUMS USA and IPUMS CPS, University of Minnesota.</span>
+  <span>Questions or corrections: corey.sciuto+aie@gmail.com</span>
+  <a href="https://corey.sciu.to/projects/">More projects</a>
+</footer>
+</body>
+</html>
