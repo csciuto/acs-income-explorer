@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>American Income Explorer</title>
+<meta name="description" content="Visualize US household income distributions across work status, income source, housing costs, states and metro areas, using American Community Survey microdata (2021–2024).">
+<!-- Open Graph -->
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://corey.sciu.to/acs-income-explorer/">
+<meta property="og:title" content="American Income Explorer">
+<meta property="og:description" content="Visualize US household income distributions across work status, income source, housing costs, states and metro areas, using American Community Survey microdata (2021–2024).">
+<meta property="og:image" content="https://corey.sciu.to/acs-income-explorer/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<!-- Twitter Card -->
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="American Income Explorer">
+<meta name="twitter:description" content="Visualize US household income distributions across work status, income source, housing costs, states and metro areas, using American Community Survey microdata (2021–2024).">
+<meta name="twitter:image" content="https://corey.sciu.to/acs-income-explorer/preview.png">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #22263a;
+    --border: #2e3350;
+    --text: #e2e8f0;
+    --text-dim: #8892b0;
+    --text-dimmer: #7c87b0;
+    --accent: #6c8ebf;
+    --accent2: #4a7c59;
+    --warn: #c9a227;
+    --danger: #c94040;
+    --chip-active: #3a4a70;
+    --chip-hover: #2a3350;
+  }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'Inter', system-ui, sans-serif; font-size: 14px; }
+  body { display: flex; flex-direction: column; min-height: 100vh; }
+
+  /* ---- header ---- */
+  #header { padding: 14px 20px 10px; border-bottom: 1px solid var(--border); display: flex; align-items: baseline; gap: 16px; }
+  #header h1 { font-size: 17px; font-weight: 600; letter-spacing: -0.3px; }
+  #header .sub { color: var(--text-dim); font-size: 12px; }
+  #help-link { margin-left: 8px; align-self: center; font-size: 12px; color: var(--text-dim); text-decoration: none; border: 1px solid var(--border); border-radius: 4px; padding: 3px 10px; }
+  #help-link:hover { color: var(--text); border-color: var(--text-dim); }
+  #source-switch { margin-left: auto; display: flex; gap: 0; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; align-self: center; }
+  #source-switch button { background: none; border: none; color: var(--text-dim); font-size: 12px; padding: 4px 10px; cursor: pointer; }
+  #source-switch button + button { border-left: 1px solid var(--border); }
+  #source-switch button.active { background: #4a6898; color: #fff; }
+  #source-switch button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  #other-src { font-size: 11px; color: var(--text-dim); margin-top: 6px; line-height: 1.5; }
+  #other-src .gap { color: var(--text); }
+  #other-src button { background: none; border: none; color: var(--accent); cursor: pointer; font-size: 11px; padding: 0; text-decoration: underline; }
+  #local-search { width: 100%; background: var(--surface2); border: 1px solid var(--border); color: var(--text); padding: 4px 8px; border-radius: 4px; font-size: 12px; outline: none; margin-top: 4px; }
+  #local-search:focus { border-color: var(--accent); }
+  #local-list { max-height: 220px; overflow-y: auto; margin-top: 4px; display: flex; flex-direction: column; }
+  #local-list .hint { font-size: 11px; color: var(--text-dim); padding: 3px 4px; }
+
+  /* ---- main layout ---- */
+  #main { display: flex; flex: 1; overflow: hidden; }
+  #sidebar { width: 260px; min-width: 220px; border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+  #chart-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* ---- sidebar inner layout ---- */
+  #sidebar-stats { flex-shrink: 0; border-bottom: 1px solid var(--border); background: var(--surface); display: flex; flex-direction: column; }
+  #stats-tab-bar { display: flex; border-bottom: 1px solid var(--border); flex-shrink: 0; padding: 0 4px; gap: 2px; }
+  .stats-tab-btn { flex: 1; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 4px; font-size: 11px; color: var(--text-dim); cursor: pointer; white-space: nowrap; }
+  .stats-tab-btn:hover { color: var(--text); }
+  .stats-tab-btn.active { color: var(--text); border-bottom-color: var(--accent); }
+  .stats-tab-panel { display: none; padding: 10px 12px; }
+  .stats-tab-panel.active { display: block; }
+  #stats-detail { max-height: 170px; overflow: hidden; }
+  #stats-range { max-height: 300px; overflow-y: auto; }
+  .expand-bar { display: flex; align-items: center; justify-content: center; width: 100%; border: none; border-top: 1px solid var(--border); background: none; padding: 5px 0; margin-top: 6px; color: var(--text-dimmer); font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; cursor: pointer; }
+  .expand-bar:hover { color: var(--text-dim); background: var(--surface2); }
+  #sidebar-body { flex: 1; overflow-y: auto; min-height: 0; }
+  #sidebar-body::-webkit-scrollbar { width: 4px; }
+  #sidebar-body::-webkit-scrollbar-track { background: transparent; }
+  #sidebar-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* ---- tab bar ---- */
+  #tab-bar { position: sticky; top: 0; background: var(--surface); z-index: 5; display: flex; border-bottom: 1px solid var(--border); padding: 6px 8px 0; gap: 2px; flex-shrink: 0; }
+  .tab-btn { background: none; border: none; border-bottom: 2px solid transparent; padding: 5px 6px; font-size: 11px; color: var(--text-dim); cursor: pointer; white-space: nowrap; }
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active { color: var(--text); border-bottom-color: var(--accent); }
+  .tab-panel { display: none; padding: 12px; }
+  .tab-panel.active { display: block; }
+
+  /* ---- toolbar ---- */
+  #toolbar { padding: 10px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  #active-chips { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; min-height: 23px; }  /* a chip's height: the first one mustn't nudge the chart */
+  .chip { display: inline-flex; align-items: center; gap: 4px; background: var(--chip-active); border: 1px solid var(--accent); border-radius: 4px; padding: 3px 8px; font-size: 12px; cursor: pointer; }
+  .chip:hover { background: var(--border); }
+  .chip .x { color: var(--text-dim); font-size: 11px; margin-left: 2px; }
+  #btn-clear { font-size: 11px; color: var(--text-dim); background: none; border: 1px solid var(--border); border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+  #btn-clear:hover { color: var(--text); border-color: var(--text-dim); }
+  #btn-brush { font-size: 11px; color: var(--text-dim); background: none; border: 1px solid var(--border); border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+  #btn-brush:hover, #btn-brush.active { color: var(--accent); border-color: var(--accent); }
+  #view-toggle, .seg { display: flex; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+  #view-controls { padding: 6px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 39px; }
+  #view-controls [hidden] { display: none; }
+  .view-btn { font-size: 11px; color: var(--text-dim); background: none; border: none; padding: 4px 10px; cursor: pointer; }
+  .view-btn:hover { color: var(--text); background: var(--surface2); }
+  .view-btn.active { color: var(--bg); background: var(--accent); }
+.dots-btn, .sample-btn, .bars-btn, .pt-btn, .ps-btn { font-size: 11px; color: var(--text-dim); background: none; border: none; padding: 4px 10px; cursor: pointer; }
+  .dots-btn:hover, .sample-btn:hover:not(:disabled), .bars-btn:hover, .pt-btn:hover, .ps-btn:hover { color: var(--text); background: var(--surface2); }
+  .dots-btn.active, .sample-btn.active, .bars-btn.active, .pt-btn.active, .ps-btn.active { color: var(--bg); background: var(--accent); }
+  .sample-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .dots-btn.idle:not(.active) { opacity: 0.35; }
+  #dot-count { font-size: 11px; color: var(--text-dimmer); padding: 4px 6px; white-space: nowrap; }
+  .brush-layer .selection { fill: var(--accent); fill-opacity: 0.12; stroke: var(--accent); stroke-width: 1; }
+  .brush-layer .handle { fill: var(--accent); fill-opacity: 0.6; rx: 2; }
+  .brush-layer .overlay { cursor: crosshair; }
+  #stats-range { color: var(--text-dim); font-size: 12px; }
+  #stats-range .no-range { padding: 16px 0; text-align: center; }
+
+
+  /* ---- canvas + axes ---- */
+  #chart-wrap { flex: 1; position: relative; overflow: hidden; }
+  #chart-svg { width: 100%; height: 100%; }
+  #pct-view { position: absolute; inset: 0; overflow-y: auto; padding: 12px 16px; }
+  #pct-view[hidden] { display: none !important; }  /* beats .pct-chart-mode */
+  .pct-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .pct-head .panel-title { margin: 0 auto 0 0; }
+  .pct-table { border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 13px; width: 100%; max-width: 420px; }
+  .pct-table th, .pct-table td { padding: 4px 10px 4px 0; text-align: right; border-bottom: 1px solid var(--border); }
+  .pct-table th:first-child { text-align: left; font-weight: 400; color: var(--text-dim); }
+  .pct-table thead th { font-size: 11px; font-weight: 600; color: var(--text-dim); }
+  #pct-view.pct-chart-mode { display: flex; flex-direction: column; overflow: hidden; }
+  #pct-chart { flex: 1; min-height: 200px; width: 100%; }
+  .pct-band { fill: var(--accent); fill-opacity: 0.22; }
+  .pct-line { fill: none; stroke: var(--accent); stroke-width: 2; }
+  .pct-line-cap { stroke-dasharray: 4 3; }
+  .pct-ref { stroke: #5d6584; stroke-width: 1.5; }
+  .pct-faint { stroke-width: 1.5; stroke-opacity: 0.35; }
+  /* fixed height: a note coming or going mustn't resize the chart */
+  .pct-notes { height: 34px; overflow: hidden; margin-top: 6px; font-size: 11px; line-height: 17px; color: var(--text-dim); }
+  .pct-notes .pct-note { margin: 0 14px 0 0; display: inline-block; }
+  #pct-chart .axis .domain { display: none; }
+  #pct-chart .axis .tick line { stroke: var(--border); }
+  #pct-chart .axis .tick text { fill: var(--text-dim); font-size: 10px; }
+  .pct-swatch { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 0; }
+  .pct-scroll { overflow-x: auto; }
+  .pct-table.pct-multi { width: auto; max-width: none; }
+  .pct-table.pct-multi td, .pct-table.pct-multi thead th { padding-left: 12px; white-space: nowrap; }
+  .pct-table.pct-multi .pct-se { font-size: 10px; }
+  #legend.in-ptile .legend-tc { display: none; }
+  .pct-mark { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+  .pct-label { fill: var(--text); font-size: 11px; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
+  .pct-guide { stroke: var(--text-dim); stroke-width: 1; stroke-dasharray: 2 2; }
+  .pct-se { color: var(--text-dim); font-size: 11px; }
+  .pct-cap { color: var(--warn); }
+  .pct-note, .pct-msg { font-size: 11px; color: var(--text-dim); margin-top: 8px; }
+
+  /* ---- stats panel ---- */
+  .panel-title { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-dim); margin-bottom: 6px; }
+  #stats-panel { display: flex; flex-direction: column; gap: 6px; }
+  .stat-row { display: flex; justify-content: space-between; align-items: baseline; }
+  .stat-label { color: var(--text-dim); font-size: 12px; }
+  .stat-val { font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .stat-se { font-size: 11px; color: var(--text-dim); }
+  .reliability { font-size: 11px; border-radius: 3px; padding: 2px 6px; margin-top: 4px; }
+  .rel-3 { background: #1a3a1a; color: #6bcc6b; }
+  .rel-2 { background: #3a3010; color: var(--warn); }
+  .rel-1 { background: #3a1a1a; color: #e07070; }
+  .rel-0 { background: #2a1a1a; color: #e07070; }
+  #n-info { font-size: 11px; color: var(--text-dimmer); margin-top: 4px; }
+
+  /* ---- color mode selector ---- */
+  .side-block { padding: 10px 12px 12px; border-bottom: 1px solid var(--border); }
+  #group-select { width: 100%; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 6px 8px; font-size: 13px; }
+  #place-search { width: 100%; box-sizing: border-box; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 6px 8px; font-size: 13px; }
+  .block-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text); margin: 0 0 8px; }
+  #filters-title { padding: 10px 12px 0; margin: 0; }
+
+  /* ---- group breakdown ---- */
+  #group-breakdown { margin-top: 4px; }
+  .breakdown-row { display: flex; align-items: center; gap: 6px; padding: 3px 0; font-size: 11px; }
+  .breakdown-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .breakdown-label { flex: 1; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .breakdown-med { font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; }
+  .breakdown-n { color: var(--text-dimmer); min-width: 30px; text-align: right; font-size: 10px; }
+
+  /* ---- filter groups ---- */
+  .filter-group { display: flex; flex-direction: column; gap: 4px; }
+  .filter-group + .filter-group { margin-top: 12px; }
+  .filter-btns { display: flex; flex-wrap: wrap; gap: 4px; }
+  .f-btn { position: relative; background: none; border: 1px solid var(--border); border-radius: 3px; padding: 3px 7px; font-size: 11px; color: var(--text-dim); cursor: pointer; }
+  .f-btn:hover { border-color: var(--text-dim); color: var(--text); }
+  .f-btn.active { background: var(--chip-active); border-color: var(--accent); color: var(--text); }
+
+  /* ---- geography tab ---- */
+  #state-search { width: 100%; background: var(--surface2); border: 1px solid var(--border); color: var(--text); padding: 4px 8px; border-radius: 4px; font-size: 12px; outline: none; margin-top: 4px; }
+  #state-search:focus { border-color: var(--accent); }
+  #state-list { max-height: 200px; overflow-y: auto; margin-top: 4px; }
+  #metro-search { width: 100%; background: var(--surface2); border: 1px solid var(--border); color: var(--text); padding: 4px 8px; border-radius: 4px; font-size: 12px; outline: none; margin-top: 4px; }
+  #metro-search:focus { border-color: var(--accent); }
+  .metro-item { text-align: left; font-size: 12px; padding: 3px 4px; color: var(--text-dim); background: none; border: none; border-radius: 3px; cursor: pointer; }
+  .metro-item:hover { background: var(--surface2); color: var(--text); }
+  .metro-item.active { background: var(--accent); color: #fff; }
+  .metro-item small { color: var(--text-dimmer); }
+  .metro-item.active small { color: #e8eefc; }
+  #state-list::-webkit-scrollbar { width: 4px; }
+  #state-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  .state-region-header { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-dimmer); margin: 8px 0 3px; padding: 0 2px; }
+  .state-check-label { display: flex; align-items: center; gap: 6px; padding: 3px 4px; font-size: 12px; color: var(--text-dim); cursor: pointer; border-radius: 3px; }
+  .state-check-label:hover { background: var(--surface2); color: var(--text); }
+  .state-check-label input { accent-color: var(--accent); cursor: pointer; }
+  .metro-item.geo-hidden, .metro-item.search-hidden { display: none; }
+  .state-check-label.unavailable, .f-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .state-check-label.unavailable:hover, .f-btn:disabled:hover { background: none; color: var(--text-dim); border-color: var(--border); }
+  .state-check-label.conflict, .f-btn.conflict, .metro-item.conflict { outline: 1px dashed var(--accent); }
+  .place-crumbs { font-size: 12px; line-height: 1.6; margin-bottom: 8px; color: var(--text-dim); }
+  .place-crumbs button { background: none; border: none; padding: 0; color: var(--accent); cursor: pointer; font-size: 12px; text-decoration: underline; }
+  .place-crumbs .here { color: var(--text); font-weight: 600; }
+  .place-crumbs .sep { margin: 0 4px; color: var(--text-dimmer); }
+  #place-results { display: grid; gap: 2px; max-height: 320px; overflow-y: auto; margin-top: 6px; }
+  .place-item { display: grid; text-align: left; background: none; border: none; border-radius: 3px; padding: 4px 6px; cursor: pointer; color: var(--text); font-size: 12px; }
+  .place-item:hover, .place-item:focus-visible { background: var(--surface2); }
+  .place-item small { color: var(--text-dim); font-size: 11px; }
+  .place-title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 6px; line-height: 1.35; }
+  .place-title small { display: block; font-weight: 400; font-size: 11px; color: var(--text-dim); }
+  #place-context { margin-top: 8px; }
+  #place-context table { width: 100%; border-collapse: collapse; font-size: 11px; font-variant-numeric: tabular-nums; }
+  #place-context td { padding: 2px 0; color: var(--text-dim); vertical-align: top; }
+  #place-context td.v { text-align: right; white-space: nowrap; color: var(--text); }
+  #place-context tr.here td { color: var(--text); font-weight: 600; }
+  #place-context button { background: none; border: none; padding: 0; color: var(--text-dim); cursor: pointer; font-size: 11px; text-align: left; text-decoration: underline dotted; }
+  .geo-note { font-size: 11px; color: var(--text-dim); line-height: 1.5; margin: 0 0 8px; }
+  .geo-note.warn { color: var(--text); border-left: 2px solid var(--accent); padding-left: 8px; }
+  .geo-note button { background: none; border: none; color: var(--accent); cursor: pointer; font-size: 11px; padding: 0; text-decoration: underline; }
+  #region-shortcuts { display: flex; flex-wrap: wrap; gap: 4px; }
+  .region-btn.partial { border-color: var(--accent); color: var(--text); opacity: 0.6; }
+
+  /* ---- tooltip ---- */
+  #tooltip { position: fixed; background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; font-size: 12px; pointer-events: none; display: none; max-width: 220px; z-index: 1000; line-height: 1.6; }
+  #tooltip:has(.tt-row) { max-width: 340px; }
+  #tooltip .tt-row { white-space: nowrap; }
+  #tooltip .tt-income { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+  #tooltip .tt-topcode { color: var(--text-dim); font-size: 11px; }
+  #tooltip .tt-dim { color: var(--text-dim); }
+  /* Pinned household: a Household tab in the stats panel on desktop, a bottom sheet on phones */
+  #stats-household { max-height: 340px; overflow-y: auto; font-size: 12px; line-height: 1.45; }
+  .pin-empty { color: var(--text-dim); padding: 12px 0; text-align: center; }
+  .pin-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .pin-inc { font-size: 15px; font-weight: 600; }
+  .pin-actions { display: flex; gap: 2px; }
+  .pin-actions button { background: none; border: none; color: var(--text-dim); font-size: 16px; line-height: 1; cursor: pointer; padding: 2px 6px; }
+  .pin-actions button:hover { color: var(--text); }
+  .pin-more, .pin-summary { display: none; }
+  .pin-view h4 { margin: 8px 0 2px; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-dimmer); }
+  .pin-view dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; margin: 0; }
+  .pin-view dt { color: var(--text-dim); }
+  .pin-view dd { margin: 0; text-align: right; }
+  .pin-status { font-size: 11px; margin-top: 2px; }
+  .pin-status.in { color: #6bcc6b; }
+  .pin-status.out { color: var(--text-dim); }
+  #pin-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1001; max-height: 70vh; overflow-y: auto;
+    background: var(--surface2); border-top: 1px solid var(--accent); border-radius: 10px 10px 0 0;
+    padding: 10px max(14px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px));
+    font-size: 13px; line-height: 1.45; box-shadow: 0 -6px 24px rgba(0,0,0,0.5); }
+  #pin-sheet[hidden] { display: none; }
+  #sidebar-backdrop.open ~ #pin-sheet { display: none; }  /* filters sheet open on a phone */
+  #pin-sheet .pin-more { display: inline-block; }
+  #pin-sheet .pin-summary { display: block; color: var(--text-dim); }
+  #pin-sheet:not(.open) .pin-body { display: none; }
+  #pin-sheet.open .pin-summary { display: none; }
+
+  /* ---- loading overlay ---- */
+  #loading { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; z-index: 9999; }
+  #loading .msg { color: var(--text-dim); font-size: 13px; }
+  /* once the headline numbers are up, only the chart is still waiting */
+  #loading.over-chart { position: absolute; z-index: 5; }
+  [inert] { opacity: .5; }
+  .spinner { width: 32px; height: 32px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ---- footer ---- */
+  #footer { padding: 8px 20px; border-top: 1px solid var(--border); font-size: 11px; color: var(--text-dimmer); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  #footer a { color: var(--text-dim); }
+
+  /* ---- chart about panel ---- */
+  #chart-about-wrap { padding: 0 16px 6px; }
+  #chart-caption { font-size: 11px; color: var(--text-dim); margin-right: 8px; }
+  #btn-about { background: none; border: none; color: var(--text-dimmer); font-size: 11px; cursor: pointer; padding: 2px 4px; border-radius: 3px; }
+  #btn-about:hover { color: var(--text-dim); background: var(--surface2); }
+  #chart-about { display: none; margin-top: 6px; background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; padding: 10px 14px; font-size: 11px; color: var(--text-dim); line-height: 1.7; }
+  #chart-about dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; }
+  #chart-about dt { color: var(--text); font-weight: 600; white-space: nowrap; }
+  #chart-about dd { margin: 0; }
+
+  /* ---- legend ---- */
+  #legend { padding: 0 16px 8px; display: flex; flex-wrap: wrap; gap: 8px; font-size: 11px; }
+  .legend-item { display: flex; align-items: center; gap: 4px; cursor: pointer; border-radius: 3px; padding: 2px 4px; margin: -2px -4px; }
+  .legend-item:hover { background: var(--surface2); }
+  .legend-item.active { background: var(--chip-active); outline: 1px solid var(--accent); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .legend-topcode { width: 9px; height: 9px; border-radius: 50%; border: 1.2px solid #d8dce3; background: var(--text-dimmer); display: inline-block; box-sizing: border-box; }
+
+  /* ================================================================
+     Mobile layout  (≤ 767px)
+     ================================================================ */
+  @media (max-width: 767px) {
+    /* Sidebar becomes a slide-up full-screen drawer */
+    #sidebar {
+      position: fixed; inset: 0; z-index: 200;
+      width: 100%; min-width: 0; border-right: none;
+      background: var(--bg);
+      transform: translateY(100%);
+      transition: transform 0.28s cubic-bezier(.4,0,.2,1);
+      overflow-y: auto;
+      display: flex; flex-direction: column;
+    }
+    #sidebar.open { transform: none; }
+
+    #sidebar-backdrop {
+      position: fixed; inset: 0; z-index: 199;
+      background: rgba(0,0,0,0.5);
+      display: none;
+    }
+    #sidebar-backdrop.open { display: block; }
+
+    #sidebar-mobile-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 16px 10px; border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    #sidebar-mobile-header span { font-size: 15px; font-weight: 600; }
+    #btn-close-sidebar {
+      background: none; border: 1px solid var(--border); border-radius: 4px;
+      color: var(--text); font-size: 13px; padding: 6px 16px; cursor: pointer;
+    }
+
+    #btn-filters { display: flex; }
+
+    /* Chart area fills everything except header */
+    #chart-area { flex: 1; min-height: 0; }
+
+    /* Mini stats strip — always visible above chart */
+    #mobile-stats {
+      display: flex; flex-wrap: wrap; gap: 12px 20px;
+      padding: 7px 12px; flex-shrink: 0;
+      background: var(--surface); border-bottom: 1px solid var(--border);
+    }
+    .mstat { display: flex; flex-direction: column; }
+    .mstat-label { font-size: 10px; color: var(--text-dimmer); text-transform: uppercase; letter-spacing: 0.05em; }
+    .mstat-val   { font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+
+    /* Header compact */
+    #header { padding: 10px 14px 8px; gap: 10px; }
+    #header .sub { display: none; }
+
+    /* Toolbar */
+    #toolbar { padding: 8px 10px; gap: 6px; flex-wrap: wrap; }
+
+    /* Touch-sized tap targets */
+    .f-btn    { padding: 8px 12px; min-height: 36px; font-size: 12px; }
+    .tab-btn  { padding: 9px 8px;  min-height: 36px; }
+    #group-select, #place-search { min-height: 40px; font-size: 16px; }
+    #view-controls { padding: 6px 10px; gap: 6px; min-height: 49px; }
+    .view-btn, .dots-btn, .sample-btn, .bars-btn, .pt-btn, .ps-btn { padding: 7px 12px; }
+    #btn-brush, #btn-clear, #btn-filters { padding: 7px 12px; min-height: 36px; font-size: 11px; }
+    #pct-view { padding: 10px 12px; }
+    .stats-tab-btn  { padding: 9px 6px; min-height: 36px; }
+    .state-check-label { padding: 7px 4px; min-height: 36px; }
+    .expand-bar { padding: 9px 0; }
+    .legend-item { padding: 5px 6px; margin: -5px -6px; }
+    .chip { padding: 5px 10px; font-size: 12px; }
+
+    /* Tooltip at top-center on mobile */
+    #tooltip {
+      top: 56px !important; left: 50% !important;
+      transform: translateX(-50%) !important;
+      max-width: min(300px, 92vw);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.45);
+    }
+
+    #footer { display: none; }
+    #sidebar-body { flex: 1; }
+    #stats-detail { max-height: 200px; }
+    #stats-range  { max-height: 300px; }
+    #state-list   { max-height: 260px; }
+  }
+
+  @media (min-width: 768px) {
+    #sidebar-mobile-header { display: none; }
+    #btn-close-sidebar     { display: none; }
+    #btn-filters           { display: none; }
+    #mobile-stats          { display: none; }
+    #pin-sheet             { display: none !important; }
+    #sidebar-backdrop      { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div id="loading">
+  <div class="spinner"></div>
+  <div class="msg" id="loading-msg">Loading data…</div>
+</div>
+
+<header id="header">
+  <h1>American Income Explorer</h1>
+  <span class="sub" id="header-sub"></span>
+  <div id="source-switch" role="group" aria-label="Data source">
+    <button data-src="acs" title="American Community Survey: best for places">ACS</button>
+    <button data-src="cps" title="Current Population Survey: best for income sources">CPS</button>
+  </div>
+</header>
+
+<main id="main">
+
+  <!-- sidebar (desktop: left column; mobile: slide-up drawer) -->
+  <div id="sidebar">
+    <div id="sidebar-mobile-header">
+      <span>Stats &amp; filters</span>
+      <button id="btn-close-sidebar">Done</button>
+    </div>
+    <div id="sidebar-stats">
+      <div id="stats-tab-bar">
+        <button class="stats-tab-btn active" data-stats-tab="summary">Stats</button>
+        <button class="stats-tab-btn" data-stats-tab="detail">By group</button>
+        <button class="stats-tab-btn" data-stats-tab="range">Range</button>
+        <button class="stats-tab-btn" data-stats-tab="household">Household</button>
+      </div>
+      <div id="stats-summary" class="stats-tab-panel active">
+        <div id="stats-panel">
+          <div id="place-title" class="place-title"></div>
+          <div class="stat-row"><span class="stat-label">Median</span><span class="stat-val" id="s-med">—</span></div>
+          <div class="stat-row"><span class="stat-label">Mean</span><span class="stat-val" id="s-mean">—</span></div>
+          <div class="stat-row"><span class="stat-label">P25 / P75</span><span class="stat-val" id="s-p2575">—</span></div>
+          <div id="rel-badge"></div>
+          <div id="n-info"></div>
+          <div id="place-context"></div>
+          <div id="other-src"></div>
+        </div>
+      </div>
+      <div id="stats-detail" class="stats-tab-panel">
+        <button id="btn-expand-breakdown" class="expand-bar">By group ▾</button>
+        <div id="group-breakdown"></div>
+      </div>
+      <div id="stats-range" class="stats-tab-panel">
+        <div id="brush-range-info"></div>
+        <button id="btn-expand-range" class="expand-bar" style="display:none">By group ▾</button>
+        <div id="range-breakdown" style="display:none"></div>
+      </div>
+      <div id="stats-household" class="stats-tab-panel"><div id="pin-card" class="pin-view"></div></div>
+    </div>
+
+    <div id="sidebar-body">
+
+      <!-- Read top to bottom: where, how to split it, which households. Any line can change on its own. -->
+      <div id="place-block" class="side-block">
+        <h2 class="block-title">Place</h2>
+        <nav id="place-current" class="place-crumbs" aria-label="Current place"></nav>
+        <input type="search" id="place-search" placeholder="State, metro area, town or neighborhood…" autocomplete="off" aria-label="Find a place">
+        <div id="place-results" role="listbox" aria-label="Places"></div>
+        <p class="geo-note warn" id="place-note" hidden></p>
+        <p class="geo-note">To compare places, open each in a new tab.</p>
+      </div>
+
+      <!-- Group by: splits the households shown (colors, one line each); filters below remove households -->
+      <div id="group-block" class="side-block">
+        <h2 class="block-title"><label for="group-select">Group by</label></h2>
+        <select id="group-select">
+          <option value="passive_pct">Income mix</option>
+          <option value="passive_source">Unearned source</option>
+          <option value="earner_count">Earners</option>
+          <option value="breadwinner">Householder's share</option>
+          <option value="work_status">Work status</option>
+          <option value="age_bucket">Age</option>
+          <option value="sex">Sex</option>
+          <option value="educ">Education</option>
+          <option value="marst">Marital status</option>
+          <option value="has_roommate">Roommates</option>
+          <option value="race_ethnicity">Race/ethnicity</option>
+          <option value="housing">Housing</option>
+          <option value="burden">Housing cost burden</option>
+          <option value="kids">Kids</option>
+          <option value="city">Area type</option>
+          <option value="multi_job_proxy">Secondary hours</option>
+          <option value="region">Region</option>
+          <option value="year">Survey year</option>
+        </select>
+      </div>
+
+      <h2 class="block-title" id="filters-title">Filters</h2>
+      <div id="tab-bar">
+        <button class="tab-btn active" data-tab="demo">Demo</button>
+        <button class="tab-btn" data-tab="work">Econ</button>
+        <button class="tab-btn" data-tab="survey">Survey</button>
+      </div>
+
+      <!-- Demographics tab -->
+      <div id="tab-demo" class="tab-panel active">
+        <div class="filter-group">
+          <div class="stat-label">Age</div>
+          <div class="filter-btns" id="f-age_bucket"></div>
+        </div>
+        <div class="filter-group">
+          <div class="stat-label">Sex</div>
+          <div class="filter-btns" id="f-sex"></div>
+        </div>
+        <div class="filter-group">
+          <div class="stat-label">Marital status</div>
+          <div class="filter-btns" id="f-marst"></div>
+        </div>
+        <div class="filter-group">
+          <div class="stat-label">Roommates</div>
+          <div class="filter-btns" id="f-has_roommate"></div>
+        </div>
+        <div class="filter-group">
+          <div class="stat-label">Education</div>
+          <div class="filter-btns" id="f-educ"></div>
+        </div>
+        <div class="filter-group">
+          <div class="stat-label">Race/ethnicity</div>
+          <div class="filter-btns" id="f-race_ethnicity"></div>
+        </div>
+        <div class="filter-group">
+          <div class="stat-label">Kids present</div>
+          <div class="filter-btns" id="f-kids"></div>
+        </div>
+        <div class="filter-group">
+          <div class="stat-label">Area type</div>
+          <div class="filter-btns" id="f-city"></div>
+        </div>
+      </div>
+
+      <!-- Econ tab -->
+      <div id="tab-work" class="tab-panel">
+        <div class="filter-group">
+          <div class="stat-label">Work status</div>
+          <div class="filter-btns" id="f-work_status"></div>
+        </div>
+        <div class="filter-group">
+          <div class="stat-label">Earners</div>
+          <div class="filter-btns" id="f-earner_count"></div>
+        </div>
+        <div class="filter-group">
+          <div class="stat-label">Householder's share of earnings</div>
+          <div class="filter-btns" id="f-breadwinner"></div>
+        </div>
+        <div class="filter-group">
+          <div class="stat-label">Share from earnings</div>
+          <div class="filter-btns" id="f-passive_pct"></div>
+          <p class="geo-note">Earnings = wages + self-employment. Capital gains aren't counted.</p>
+        </div>
+        <div class="filter-group">
+          <div class="stat-label">Main unearned income</div>
+          <div class="filter-btns" id="f-passive_source"></div>
+        </div>
+        <div class="filter-group">
+          <div class="stat-label">Housing</div>
+          <div class="filter-btns" id="f-housing"></div>
+        </div>
+        <div class="filter-group">
+          <div class="stat-label">Housing cost burden</div>
+          <div class="filter-btns" id="f-burden"></div>
+        </div>
+        <div class="filter-group">
+          <div class="stat-label">Secondary work</div>
+          <div class="filter-btns" id="f-multi_job_proxy"></div>
+        </div>
+      </div>
+
+
+      <!-- Survey tab -->
+      <div id="tab-survey" class="tab-panel">
+        <div class="filter-group">
+          <div class="stat-label">Survey year</div>
+          <div class="filter-btns" id="f-year"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- right side -->
+  <div id="chart-area">
+    <div id="toolbar">
+      <div id="active-chips"></div>
+      <div id="view-toggle">
+        <button class="view-btn active" data-view="dots">Dots</button>
+        <button class="view-btn" data-view="bars">Bars</button>
+        <button class="view-btn" data-view="ptile">Percentiles</button>
+      </div>
+      <button id="btn-filters">Stats &amp; filters</button>
+      <button id="btn-clear">Clear all</button>
+    </div>
+    <!-- the chosen chart's own controls: the row stays, its contents follow the chart -->
+    <div id="view-controls">
+      <div id="bars-toggle" class="seg" data-for="bars">
+        <button class="bars-btn active" data-view="bars">Count</button>
+        <button class="bars-btn" data-view="pct">100%</button>
+      </div>
+      <div id="pt-toggle" class="seg" data-for="ptile">
+        <button class="pt-btn active" data-pt="chart">Chart</button>
+        <button class="pt-btn" data-pt="table">Table</button>
+      </div>
+      <div id="ps-toggle" class="seg" data-for="ptile">
+        <button class="ps-btn active" data-ps="all">Combined</button>
+        <button class="ps-btn" data-ps="group" title="One line per group in Group by">By group</button>
+      </div>
+      <div id="dots-toggle" class="seg" data-for="dots">
+        <button class="dots-btn" data-maxdots="1000">1K</button>
+        <button class="dots-btn active" data-maxdots="3000">3K</button>
+        <button class="dots-btn" data-maxdots="5000">5K</button>
+      </div>
+      <div id="sample-toggle" class="seg" data-for="dots ptile">
+        <button id="btn-static" class="sample-btn active" title="Show households that don't match, faded">Dim others</button>
+        <button id="btn-showall" class="sample-btn" title="Show only matching households">Matches only</button>
+      </div>
+      <button id="btn-brush" data-for="dots bars">Range</button>
+      <span id="dot-count" data-for="dots"></span>
+    </div>
+    <div id="legend"></div>
+    <div id="chart-about-wrap">
+      <span id="chart-caption">Each dot is a household. Taller = more households at that income.</span>
+      <button id="btn-about">ⓘ About</button>
+      <div id="chart-about">
+        <dl>
+          <dt>Dots</dt><dd>One per surveyed household. Bigger dots stand for more households. Click one to pin it.</dd>
+          <dt>Across</dt><dd>Household income, log scale. Drag to pick a range.</dd>
+          <dt>Up and down</dt><dd>No scale: the swarm is taller where more households earn that much.</dd>
+          <dt>Colors</dt><dd>Set in Group by. Point at a legend item to pick out its group; click to filter.</dd>
+          <dt>Percentiles</dt><dd>Income at each 1% of households, lowest to highest. By group: one line per group.</dd>
+          <dt>1K / 3K / 5K</dt><dd>Most dots drawn.</dd>
+          <dt>Dim others / Matches only</dt><dd>Fade non-matching households, or hide them. In Percentiles, faint lines with no filters, or none.</dd>
+          <dt>Data</dt><dd id="about-data">—</dd>
+        </dl>
+      </div>
+    </div>
+    <div id="mobile-stats"></div>
+    <div id="chart-wrap">
+      <svg id="chart-svg"></svg>
+      <div id="pct-view" hidden></div>
+    </div>
+  </div>
+</main>
+<div id="sidebar-backdrop"></div>
+
+<div id="tooltip"></div>
+<div id="pin-sheet" class="pin-view" role="dialog" aria-label="Pinned household" hidden></div>
+
+<footer id="footer">
+  <a id="ipums-link" href="https://usa.ipums.org" target="_blank">IPUMS USA</a>
+  <a href="https://github.com/csciuto/acs-income-explorer/blob/main/ARCHITECTURE.md" target="_blank">How it's built</a>
+  <a href="https://github.com/csciuto/acs-income-explorer" target="_blank">GitHub</a>
+  <span>Questions or corrections: corey.sciuto+aie@gmail.com</span>
+  <a id="projects-link" href="https://corey.sciu.to/projects/">More projects</a>
+  <span id="version-stamp" style="color:var(--text-dimmer);font-size:10px" class="version" title="Version">dev</span>
+</footer>
+
+<!-- Arrow JS from CDN -->
+<script src="https://cdn.jsdelivr.net/npm/apache-arrow@21.2.0/Arrow.es2015.min.js"></script>
+<!-- D3 v7 -->
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.2/dist/d3.min.js"></script>
+
+<script src="js/lib.js"></script>
+<script src="js/state.js"></script>
+<script src="js/load.js"></script>
+<script src="js/place.js"></script>
+<script src="js/filters.js"></script>
+<script src="js/dots.js"></script>
+<script src="js/stats.js"></script>
+<script src="js/url.js"></script>
+<script src="js/chart.js"></script>
+<script src="js/bars.js"></script>
+<script src="js/percentiles.js"></script>
+<script src="js/breakdown.js"></script>
+<script src="js/tooltip.js"></script>
+<script src="js/controls.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
